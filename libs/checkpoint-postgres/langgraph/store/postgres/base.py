@@ -490,9 +490,10 @@ class BasePostgresStore(Generic[C]):
                         SELECT store.prefix, store.key, store.value, store.created_at, store.updated_at,
                             {score_operator} AS neg_score
                         FROM store
-                        JOIN store_vectors sv ON store.prefix = sv.prefix AND store.key = sv.key
+                        LEFT JOIN store_vectors sv ON store.prefix = sv.prefix AND store.key = sv.key
                         WHERE {ns_condition} {extra_filters}
                         ORDER BY {score_operator} ASC
+
                         LIMIT %s
                     """
 
@@ -506,9 +507,9 @@ class BasePostgresStore(Generic[C]):
                             SELECT DISTINCT ON (scored.prefix, scored.key)
                                 scored.prefix, scored.key, scored.value, scored.created_at, scored.updated_at, scored.neg_score
                             FROM scored
-                            ORDER BY scored.prefix, scored.key, scored.neg_score ASC
+                            ORDER BY scored.prefix, scored.key, scored.neg_score ASC NULLS LAST
                         ) uniq
-                        ORDER BY score DESC
+                        ORDER BY score DESC NULLS LAST
                         LIMIT %s
                         OFFSET %s
                     """
