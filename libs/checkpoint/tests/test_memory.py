@@ -151,8 +151,37 @@ class TestMemorySaver:
             search_results_5[1].config["configurable"]["checkpoint_ns"],
         } == {"", "inner"}
 
-        # TODO: test before and limit params
+        # test limit and before params
+        config_a = {"configurable": {"thread_id": "thread-before", "checkpoint_ns": ""}}
+        chk_a1 = empty_checkpoint()
+        chk_a2 = create_checkpoint(chk_a1, {}, 1)
+        chk_a3 = create_checkpoint(chk_a2, {}, 1)
 
+        self.memory_saver.put(config_a, chk_a1, {}, {})
+        self.memory_saver.put(config_a, chk_a2, {}, {})
+        self.memory_saver.put(config_a, chk_a3, {}, {})
+
+        search_results_limit = list(self.memory_saver.list(config_a, limit=1))
+        assert len(search_results_limit) == 1
+        assert search_results_limit[0].checkpoint["id"] == chk_a3["id"]
+
+        search_results_before = list(
+            self.memory_saver.list(
+                config_a, before={"configurable": {"checkpoint_id": chk_a3["id"]}}
+            )
+        )
+        assert len(search_results_before) == 2
+        assert search_results_before[0].checkpoint["id"] == chk_a2["id"]
+        assert search_results_before[1].checkpoint["id"] == chk_a1["id"]
+
+        search_results_limit_before = list(
+            self.memory_saver.list(
+                config_a, before={"configurable": {"checkpoint_id": chk_a3["id"]}}, limit=1
+            )
+        )
+        assert len(search_results_limit_before) == 1
+        assert search_results_limit_before[0].checkpoint["id"] == chk_a2["id"]
+        
     async def test_asearch(self) -> None:
         # set up test
         # save checkpoints
@@ -205,6 +234,56 @@ class TestMemorySaver:
             c async for c in self.memory_saver.alist(None, filter=query_4)
         ]
         assert len(search_results_4) == 0
+
+        # search by config (defaults to checkpoints across all namespaces)
+        search_results_5 = [
+            c
+            async for c in self.memory_saver.alist(
+                {"configurable": {"thread_id": "thread-2"}}
+            )
+        ]
+        assert len(search_results_5) == 2
+        assert {
+            search_results_5[0].config["configurable"]["checkpoint_ns"],
+            search_results_5[1].config["configurable"]["checkpoint_ns"],
+        } == {"", "inner"}
+
+        # test limit and before params
+        config_a = {"configurable": {"thread_id": "thread-before", "checkpoint_ns": ""}}
+        chk_a1 = empty_checkpoint()
+        chk_a2 = create_checkpoint(chk_a1, {}, 1)
+        chk_a3 = create_checkpoint(chk_a2, {}, 1)
+
+        await self.memory_saver.aput(config_a, chk_a1, {}, {})
+        await self.memory_saver.aput(config_a, chk_a2, {}, {})
+        await self.memory_saver.aput(config_a, chk_a3, {}, {})
+
+        search_results_limit = [
+            c async for c in self.memory_saver.alist(config_a, limit=1)
+        ]
+        assert len(search_results_limit) == 1
+        assert search_results_limit[0].checkpoint["id"] == chk_a3["id"]
+
+        search_results_before = [
+            c
+            async for c in self.memory_saver.alist(
+                config_a, before={"configurable": {"checkpoint_id": chk_a3["id"]}}
+            )
+        ]
+        assert len(search_results_before) == 2
+        assert search_results_before[0].checkpoint["id"] == chk_a2["id"]
+        assert search_results_before[1].checkpoint["id"] == chk_a1["id"]
+
+        search_results_limit_before = [
+            c
+            async for c in self.memory_saver.alist(
+                config_a,
+                before={"configurable": {"checkpoint_id": chk_a3["id"]}},
+                limit=1,
+            )
+        ]
+        assert len(search_results_limit_before) == 1
+        assert search_results_limit_before[0].checkpoint["id"] == chk_a2["id"]
 
 
 async def test_memory_saver() -> None:
